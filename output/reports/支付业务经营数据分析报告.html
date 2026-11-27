@@ -1,0 +1,1432 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>支付业务经营数据分析报告</title>
+<style>
+body {
+    font-family: "Microsoft YaHei", Arial, sans-serif;
+    max-width: 1050px;
+    margin: 40px auto;
+    padding: 0 25px;
+    color: #263238;
+    line-height: 1.8;
+}
+h1 { text-align: center; color: #17365D; }
+h2 {
+    color: #17365D;
+    border-bottom: 2px solid #D9E2F3;
+    padding-bottom: 8px;
+    margin-top: 35px;
+}
+h3 { color: #315B85; }
+.subtitle { text-align: center; color: #666; }
+.data-table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 15px 0 25px;
+    font-size: 13px;
+}
+.data-table th, .data-table td {
+    border: 1px solid #ddd;
+    padding: 9px;
+    text-align: center;
+}
+.data-table th { background: #EAF0F8; }
+.metric {
+    display: inline-block;
+    width: 21%;
+    min-width: 150px;
+    background: #F1F5FA;
+    padding: 12px;
+    margin: 5px;
+    text-align: center;
+}
+.metric strong { display: block; font-size: 22px; color: #17365D; }
+img { max-width: 100%; height: auto; }
+.note { color: #666; font-size: 13px; }
+@media print {
+    body { margin: 15px auto; }
+    h2 { page-break-after: avoid; }
+    img { page-break-inside: avoid; }
+}
+</style>
+</head>
+
+<body>
+
+<h1>支付业务经营数据分析报告</h1>
+<p class="subtitle">Payment Business Analysis Report</p >
+<p class="subtitle">项目类型：模拟支付交易数据分析 | 分析工具：Python、Pandas、SQL、DuckDB</p >
+
+<h2>一、项目背景与分析目标</h2>
+<p>
+本项目基于自行生成的模拟支付交易数据，构建支付业务经营分析流程。
+通过数据质量检查、数据清洗、SQL统计和可视化分析，
+研究整体交易表现、支付渠道差异、失败原因、用户交易行为及时间趋势。
+</p >
+<p>
+项目目标是熟悉支付业务核心指标，发现模拟数据中的经营表现差异，
+并形成可解释的数据分析结论。
+</p >
+
+<h2>二、数据概况与整体经营指标</h2>
+<div class="metric">交易笔数<strong>50,000</strong></div>
+<div class="metric">交易用户数<strong>7,987</strong></div>
+<div class="metric">支付成功率<strong>95.31%</strong></div>
+<div class="metric">成功交易笔数<strong>47,653</strong></div>
+
+<table class="data-table">
+<tr><th>指标</th><th>结果（元）</th></tr>
+<tr><td>交易总金额</td><td>2,719,553.51</td></tr>
+<tr><td>成功交易金额</td><td>2,586,400.33</td></tr>
+<tr><td>退款金额</td><td>60,243.31</td></tr>
+<tr><td>退款调整后净交易金额</td><td>2,526,157.02</td></tr>
+</table>
+
+<p class="note">
+注：净交易金额为成功交易金额扣除退款金额，不代表支付平台营业收入或利润。
+</p >
+
+<h2>三、支付渠道经营表现</h2>
+<p>
+APP是交易规模最大的渠道，
+共有19,996笔交易；
+APP成功率最高，
+为96.56%；
+网页支付成功率最低，
+为92.19%。
+网页支付渠道可作为进一步排查支付链路问题的优先方向。
+</p >
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: center;">
+      <th>payment_channel</th>
+      <th>total_transactions</th>
+      <th>successful_transactions</th>
+      <th>success_rate</th>
+      <th>total_amount</th>
+      <th>successful_amount</th>
+      <th>refund_amount</th>
+      <th>net_amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>APP</td>
+      <td>19996</td>
+      <td>19308.0</td>
+      <td>96.56</td>
+      <td>1089681.55</td>
+      <td>1048645.16</td>
+      <td>26605.83</td>
+      <td>1022039.33</td>
+    </tr>
+    <tr>
+      <td>扫码支付</td>
+      <td>15049</td>
+      <td>14384.0</td>
+      <td>95.58</td>
+      <td>812289.49</td>
+      <td>777298.64</td>
+      <td>16808.46</td>
+      <td>760490.18</td>
+    </tr>
+    <tr>
+      <td>网页支付</td>
+      <td>7482</td>
+      <td>6898.0</td>
+      <td>92.19</td>
+      <td>410727.31</td>
+      <td>376626.85</td>
+      <td>8073.60</td>
+      <td>368553.25</td>
+    </tr>
+    <tr>
+      <td>小程序</td>
+      <td>7473</td>
+      <td>7063.0</td>
+      <td>94.51</td>
+      <td>406855.16</td>
+      <td>383829.68</td>
+      <td>8755.42</td>
+      <td>375074.26</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>四、支付失败原因分析</h2>
+<p>
+对不同支付渠道的失败原因进行分组统计，
+比较余额不足、银行拒绝、网络异常和系统超时等原因的分布。
+</p >
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: center;">
+      <th>payment_channel</th>
+      <th>failure_reason</th>
+      <th>failure_count</th>
+      <th>failure_reason_percentage</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>APP</td>
+      <td>余额不足</td>
+      <td>204</td>
+      <td>29.65</td>
+    </tr>
+    <tr>
+      <td>APP</td>
+      <td>银行拒绝</td>
+      <td>186</td>
+      <td>27.03</td>
+    </tr>
+    <tr>
+      <td>APP</td>
+      <td>网络异常</td>
+      <td>170</td>
+      <td>24.71</td>
+    </tr>
+    <tr>
+      <td>APP</td>
+      <td>系统超时</td>
+      <td>128</td>
+      <td>18.60</td>
+    </tr>
+    <tr>
+      <td>小程序</td>
+      <td>网络异常</td>
+      <td>122</td>
+      <td>29.76</td>
+    </tr>
+    <tr>
+      <td>小程序</td>
+      <td>系统超时</td>
+      <td>99</td>
+      <td>24.15</td>
+    </tr>
+    <tr>
+      <td>小程序</td>
+      <td>银行拒绝</td>
+      <td>98</td>
+      <td>23.90</td>
+    </tr>
+    <tr>
+      <td>小程序</td>
+      <td>余额不足</td>
+      <td>91</td>
+      <td>22.20</td>
+    </tr>
+    <tr>
+      <td>扫码支付</td>
+      <td>余额不足</td>
+      <td>195</td>
+      <td>29.32</td>
+    </tr>
+    <tr>
+      <td>扫码支付</td>
+      <td>网络异常</td>
+      <td>179</td>
+      <td>26.92</td>
+    </tr>
+    <tr>
+      <td>扫码支付</td>
+      <td>银行拒绝</td>
+      <td>159</td>
+      <td>23.91</td>
+    </tr>
+    <tr>
+      <td>扫码支付</td>
+      <td>系统超时</td>
+      <td>132</td>
+      <td>19.85</td>
+    </tr>
+    <tr>
+      <td>网页支付</td>
+      <td>余额不足</td>
+      <td>169</td>
+      <td>28.94</td>
+    </tr>
+    <tr>
+      <td>网页支付</td>
+      <td>银行拒绝</td>
+      <td>164</td>
+      <td>28.08</td>
+    </tr>
+    <tr>
+      <td>网页支付</td>
+      <td>网络异常</td>
+      <td>137</td>
+      <td>23.46</td>
+    </tr>
+    <tr>
+      <td>网页支付</td>
+      <td>系统超时</td>
+      <td>114</td>
+      <td>19.52</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>五、用户交易行为分析</h2>
+<p>
+根据用户交易笔数，将用户划分为单次、低频、中频和高频交易用户。
+中频交易用户是人数最多的群体，
+共有4,280人；
+高频交易用户的人均成功交易金额最高，
+为630.75元。
+</p >
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: center;">
+      <th>user_type</th>
+      <th>user_count</th>
+      <th>avg_transactions</th>
+      <th>total_successful_amount</th>
+      <th>avg_user_successful_amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>中频交易用户</td>
+      <td>4280</td>
+      <td>7.49</td>
+      <td>1652366.93</td>
+      <td>386.07</td>
+    </tr>
+    <tr>
+      <td>低频交易用户</td>
+      <td>3167</td>
+      <td>3.99</td>
+      <td>649688.26</td>
+      <td>205.14</td>
+    </tr>
+    <tr>
+      <td>高频交易用户</td>
+      <td>441</td>
+      <td>11.82</td>
+      <td>278161.32</td>
+      <td>630.75</td>
+    </tr>
+    <tr>
+      <td>单次交易用户</td>
+      <td>99</td>
+      <td>1.00</td>
+      <td>6183.82</td>
+      <td>62.46</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>六、时间趋势分析</h2>
+<h3>每日交易趋势</h3>
+<p>统计每日交易笔数、成功率和交易金额，观察交易规模随日期的变化。</p >
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: center;">
+      <th>trade_date</th>
+      <th>transaction_count</th>
+      <th>successful_transactions</th>
+      <th>success_rate</th>
+      <th>total_amount</th>
+      <th>successful_amount</th>
+      <th>net_amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2026-08-30</td>
+      <td>565</td>
+      <td>534.0</td>
+      <td>94.51</td>
+      <td>28687.69</td>
+      <td>27067.42</td>
+      <td>26526.03</td>
+    </tr>
+    <tr>
+      <td>2026-08-31</td>
+      <td>576</td>
+      <td>542.0</td>
+      <td>94.10</td>
+      <td>31480.36</td>
+      <td>29640.35</td>
+      <td>29132.25</td>
+    </tr>
+    <tr>
+      <td>2026-09-01</td>
+      <td>529</td>
+      <td>503.0</td>
+      <td>95.09</td>
+      <td>30836.24</td>
+      <td>29577.29</td>
+      <td>29060.72</td>
+    </tr>
+    <tr>
+      <td>2026-09-02</td>
+      <td>559</td>
+      <td>538.0</td>
+      <td>96.24</td>
+      <td>26989.68</td>
+      <td>26277.11</td>
+      <td>25536.36</td>
+    </tr>
+    <tr>
+      <td>2026-09-03</td>
+      <td>537</td>
+      <td>512.0</td>
+      <td>95.34</td>
+      <td>28955.67</td>
+      <td>27504.88</td>
+      <td>26814.48</td>
+    </tr>
+    <tr>
+      <td>2026-09-04</td>
+      <td>579</td>
+      <td>556.0</td>
+      <td>96.03</td>
+      <td>34702.62</td>
+      <td>32262.55</td>
+      <td>31019.92</td>
+    </tr>
+    <tr>
+      <td>2026-09-05</td>
+      <td>532</td>
+      <td>504.0</td>
+      <td>94.74</td>
+      <td>27901.71</td>
+      <td>26759.94</td>
+      <td>26244.83</td>
+    </tr>
+    <tr>
+      <td>2026-09-06</td>
+      <td>568</td>
+      <td>543.0</td>
+      <td>95.60</td>
+      <td>30184.95</td>
+      <td>28206.66</td>
+      <td>27735.74</td>
+    </tr>
+    <tr>
+      <td>2026-09-07</td>
+      <td>537</td>
+      <td>516.0</td>
+      <td>96.09</td>
+      <td>28690.78</td>
+      <td>27634.50</td>
+      <td>26660.20</td>
+    </tr>
+    <tr>
+      <td>2026-09-08</td>
+      <td>570</td>
+      <td>536.0</td>
+      <td>94.04</td>
+      <td>29911.33</td>
+      <td>27258.96</td>
+      <td>26818.28</td>
+    </tr>
+    <tr>
+      <td>2026-09-09</td>
+      <td>558</td>
+      <td>531.0</td>
+      <td>95.16</td>
+      <td>30308.38</td>
+      <td>29117.13</td>
+      <td>28742.84</td>
+    </tr>
+    <tr>
+      <td>2026-09-10</td>
+      <td>550</td>
+      <td>529.0</td>
+      <td>96.18</td>
+      <td>27446.05</td>
+      <td>25997.03</td>
+      <td>25613.05</td>
+    </tr>
+    <tr>
+      <td>2026-09-11</td>
+      <td>536</td>
+      <td>513.0</td>
+      <td>95.71</td>
+      <td>29567.75</td>
+      <td>27588.50</td>
+      <td>26959.33</td>
+    </tr>
+    <tr>
+      <td>2026-09-12</td>
+      <td>600</td>
+      <td>580.0</td>
+      <td>96.67</td>
+      <td>28050.12</td>
+      <td>27221.05</td>
+      <td>26879.42</td>
+    </tr>
+    <tr>
+      <td>2026-09-13</td>
+      <td>527</td>
+      <td>502.0</td>
+      <td>95.26</td>
+      <td>26731.70</td>
+      <td>25597.30</td>
+      <td>24963.97</td>
+    </tr>
+    <tr>
+      <td>2026-09-14</td>
+      <td>530</td>
+      <td>505.0</td>
+      <td>95.28</td>
+      <td>28367.49</td>
+      <td>27085.90</td>
+      <td>26574.05</td>
+    </tr>
+    <tr>
+      <td>2026-09-15</td>
+      <td>555</td>
+      <td>529.0</td>
+      <td>95.32</td>
+      <td>30144.96</td>
+      <td>28649.61</td>
+      <td>28343.74</td>
+    </tr>
+    <tr>
+      <td>2026-09-16</td>
+      <td>539</td>
+      <td>511.0</td>
+      <td>94.81</td>
+      <td>29272.49</td>
+      <td>27617.30</td>
+      <td>27318.39</td>
+    </tr>
+    <tr>
+      <td>2026-09-17</td>
+      <td>584</td>
+      <td>553.0</td>
+      <td>94.69</td>
+      <td>33118.85</td>
+      <td>31042.22</td>
+      <td>29774.69</td>
+    </tr>
+    <tr>
+      <td>2026-09-18</td>
+      <td>558</td>
+      <td>529.0</td>
+      <td>94.80</td>
+      <td>29331.22</td>
+      <td>27232.56</td>
+      <td>26589.36</td>
+    </tr>
+    <tr>
+      <td>2026-09-19</td>
+      <td>529</td>
+      <td>495.0</td>
+      <td>93.57</td>
+      <td>29411.04</td>
+      <td>27260.10</td>
+      <td>26335.59</td>
+    </tr>
+    <tr>
+      <td>2026-09-20</td>
+      <td>517</td>
+      <td>497.0</td>
+      <td>96.13</td>
+      <td>28933.29</td>
+      <td>27995.83</td>
+      <td>27596.61</td>
+    </tr>
+    <tr>
+      <td>2026-09-21</td>
+      <td>576</td>
+      <td>539.0</td>
+      <td>93.58</td>
+      <td>32546.15</td>
+      <td>30456.53</td>
+      <td>30035.04</td>
+    </tr>
+    <tr>
+      <td>2026-09-22</td>
+      <td>551</td>
+      <td>531.0</td>
+      <td>96.37</td>
+      <td>30365.51</td>
+      <td>29363.30</td>
+      <td>28679.59</td>
+    </tr>
+    <tr>
+      <td>2026-09-23</td>
+      <td>580</td>
+      <td>546.0</td>
+      <td>94.14</td>
+      <td>32847.39</td>
+      <td>30929.52</td>
+      <td>29751.88</td>
+    </tr>
+    <tr>
+      <td>2026-09-24</td>
+      <td>561</td>
+      <td>546.0</td>
+      <td>97.33</td>
+      <td>30971.27</td>
+      <td>30098.78</td>
+      <td>29517.06</td>
+    </tr>
+    <tr>
+      <td>2026-09-25</td>
+      <td>535</td>
+      <td>512.0</td>
+      <td>95.70</td>
+      <td>29985.89</td>
+      <td>28710.42</td>
+      <td>27892.67</td>
+    </tr>
+    <tr>
+      <td>2026-09-26</td>
+      <td>544</td>
+      <td>512.0</td>
+      <td>94.12</td>
+      <td>27469.99</td>
+      <td>26009.60</td>
+      <td>25002.30</td>
+    </tr>
+    <tr>
+      <td>2026-09-27</td>
+      <td>581</td>
+      <td>555.0</td>
+      <td>95.52</td>
+      <td>32420.66</td>
+      <td>30964.39</td>
+      <td>30483.12</td>
+    </tr>
+    <tr>
+      <td>2026-09-28</td>
+      <td>562</td>
+      <td>527.0</td>
+      <td>93.77</td>
+      <td>28993.96</td>
+      <td>27390.02</td>
+      <td>26576.11</td>
+    </tr>
+    <tr>
+      <td>2026-09-29</td>
+      <td>573</td>
+      <td>540.0</td>
+      <td>94.24</td>
+      <td>28785.21</td>
+      <td>27244.79</td>
+      <td>26796.00</td>
+    </tr>
+    <tr>
+      <td>2026-09-30</td>
+      <td>541</td>
+      <td>519.0</td>
+      <td>95.93</td>
+      <td>32918.54</td>
+      <td>31077.11</td>
+      <td>29874.47</td>
+    </tr>
+    <tr>
+      <td>2026-10-01</td>
+      <td>567</td>
+      <td>536.0</td>
+      <td>94.53</td>
+      <td>31852.58</td>
+      <td>30212.36</td>
+      <td>29764.29</td>
+    </tr>
+    <tr>
+      <td>2026-10-02</td>
+      <td>588</td>
+      <td>554.0</td>
+      <td>94.22</td>
+      <td>30341.18</td>
+      <td>28739.98</td>
+      <td>28154.70</td>
+    </tr>
+    <tr>
+      <td>2026-10-03</td>
+      <td>569</td>
+      <td>547.0</td>
+      <td>96.13</td>
+      <td>30913.30</td>
+      <td>30083.34</td>
+      <td>29511.83</td>
+    </tr>
+    <tr>
+      <td>2026-10-04</td>
+      <td>555</td>
+      <td>521.0</td>
+      <td>93.87</td>
+      <td>30506.78</td>
+      <td>28317.08</td>
+      <td>27527.94</td>
+    </tr>
+    <tr>
+      <td>2026-10-05</td>
+      <td>519</td>
+      <td>496.0</td>
+      <td>95.57</td>
+      <td>26895.27</td>
+      <td>25818.79</td>
+      <td>25355.67</td>
+    </tr>
+    <tr>
+      <td>2026-10-06</td>
+      <td>548</td>
+      <td>523.0</td>
+      <td>95.44</td>
+      <td>29225.87</td>
+      <td>27754.77</td>
+      <td>27472.68</td>
+    </tr>
+    <tr>
+      <td>2026-10-07</td>
+      <td>548</td>
+      <td>523.0</td>
+      <td>95.44</td>
+      <td>28159.93</td>
+      <td>26551.10</td>
+      <td>26221.88</td>
+    </tr>
+    <tr>
+      <td>2026-10-08</td>
+      <td>564</td>
+      <td>538.0</td>
+      <td>95.39</td>
+      <td>32572.81</td>
+      <td>30591.56</td>
+      <td>29335.18</td>
+    </tr>
+    <tr>
+      <td>2026-10-09</td>
+      <td>544</td>
+      <td>521.0</td>
+      <td>95.77</td>
+      <td>30869.01</td>
+      <td>29504.98</td>
+      <td>28678.54</td>
+    </tr>
+    <tr>
+      <td>2026-10-10</td>
+      <td>537</td>
+      <td>518.0</td>
+      <td>96.46</td>
+      <td>28548.18</td>
+      <td>27828.65</td>
+      <td>27261.87</td>
+    </tr>
+    <tr>
+      <td>2026-10-11</td>
+      <td>534</td>
+      <td>516.0</td>
+      <td>96.63</td>
+      <td>28860.72</td>
+      <td>27384.94</td>
+      <td>26646.15</td>
+    </tr>
+    <tr>
+      <td>2026-10-12</td>
+      <td>557</td>
+      <td>529.0</td>
+      <td>94.97</td>
+      <td>31832.67</td>
+      <td>30521.86</td>
+      <td>29552.62</td>
+    </tr>
+    <tr>
+      <td>2026-10-13</td>
+      <td>562</td>
+      <td>533.0</td>
+      <td>94.84</td>
+      <td>30781.09</td>
+      <td>29541.54</td>
+      <td>29134.21</td>
+    </tr>
+    <tr>
+      <td>2026-10-14</td>
+      <td>538</td>
+      <td>522.0</td>
+      <td>97.03</td>
+      <td>30861.81</td>
+      <td>29496.70</td>
+      <td>29254.80</td>
+    </tr>
+    <tr>
+      <td>2026-10-15</td>
+      <td>544</td>
+      <td>514.0</td>
+      <td>94.49</td>
+      <td>32908.55</td>
+      <td>30817.84</td>
+      <td>29767.94</td>
+    </tr>
+    <tr>
+      <td>2026-10-16</td>
+      <td>581</td>
+      <td>558.0</td>
+      <td>96.04</td>
+      <td>33955.11</td>
+      <td>32438.42</td>
+      <td>31556.64</td>
+    </tr>
+    <tr>
+      <td>2026-10-17</td>
+      <td>584</td>
+      <td>545.0</td>
+      <td>93.32</td>
+      <td>33517.28</td>
+      <td>31466.65</td>
+      <td>30711.55</td>
+    </tr>
+    <tr>
+      <td>2026-10-18</td>
+      <td>546</td>
+      <td>522.0</td>
+      <td>95.60</td>
+      <td>31074.62</td>
+      <td>29559.90</td>
+      <td>28936.87</td>
+    </tr>
+    <tr>
+      <td>2026-10-19</td>
+      <td>565</td>
+      <td>543.0</td>
+      <td>96.11</td>
+      <td>30357.62</td>
+      <td>29350.74</td>
+      <td>28446.66</td>
+    </tr>
+    <tr>
+      <td>2026-10-20</td>
+      <td>603</td>
+      <td>576.0</td>
+      <td>95.52</td>
+      <td>29799.00</td>
+      <td>28647.73</td>
+      <td>27654.67</td>
+    </tr>
+    <tr>
+      <td>2026-10-21</td>
+      <td>529</td>
+      <td>507.0</td>
+      <td>95.84</td>
+      <td>32921.04</td>
+      <td>32158.88</td>
+      <td>31480.34</td>
+    </tr>
+    <tr>
+      <td>2026-10-22</td>
+      <td>561</td>
+      <td>534.0</td>
+      <td>95.19</td>
+      <td>30699.69</td>
+      <td>29197.97</td>
+      <td>28553.23</td>
+    </tr>
+    <tr>
+      <td>2026-10-23</td>
+      <td>588</td>
+      <td>558.0</td>
+      <td>94.90</td>
+      <td>31722.72</td>
+      <td>29658.07</td>
+      <td>29015.73</td>
+    </tr>
+    <tr>
+      <td>2026-10-24</td>
+      <td>575</td>
+      <td>545.0</td>
+      <td>94.78</td>
+      <td>32224.03</td>
+      <td>30706.79</td>
+      <td>30147.42</td>
+    </tr>
+    <tr>
+      <td>2026-10-25</td>
+      <td>580</td>
+      <td>551.0</td>
+      <td>95.00</td>
+      <td>31613.24</td>
+      <td>29939.67</td>
+      <td>28816.30</td>
+    </tr>
+    <tr>
+      <td>2026-10-26</td>
+      <td>554</td>
+      <td>530.0</td>
+      <td>95.67</td>
+      <td>29138.84</td>
+      <td>28235.32</td>
+      <td>27706.14</td>
+    </tr>
+    <tr>
+      <td>2026-10-27</td>
+      <td>536</td>
+      <td>510.0</td>
+      <td>95.15</td>
+      <td>29031.80</td>
+      <td>27628.43</td>
+      <td>27206.25</td>
+    </tr>
+    <tr>
+      <td>2026-10-28</td>
+      <td>518</td>
+      <td>483.0</td>
+      <td>93.24</td>
+      <td>27494.03</td>
+      <td>25590.22</td>
+      <td>24935.71</td>
+    </tr>
+    <tr>
+      <td>2026-10-29</td>
+      <td>569</td>
+      <td>551.0</td>
+      <td>96.84</td>
+      <td>31664.34</td>
+      <td>29687.56</td>
+      <td>29208.46</td>
+    </tr>
+    <tr>
+      <td>2026-10-30</td>
+      <td>555</td>
+      <td>533.0</td>
+      <td>96.04</td>
+      <td>28541.18</td>
+      <td>27443.09</td>
+      <td>26895.25</td>
+    </tr>
+    <tr>
+      <td>2026-10-31</td>
+      <td>570</td>
+      <td>545.0</td>
+      <td>95.61</td>
+      <td>27690.06</td>
+      <td>26814.19</td>
+      <td>26351.65</td>
+    </tr>
+    <tr>
+      <td>2026-11-01</td>
+      <td>563</td>
+      <td>530.0</td>
+      <td>94.14</td>
+      <td>35086.97</td>
+      <td>32946.29</td>
+      <td>31282.90</td>
+    </tr>
+    <tr>
+      <td>2026-11-02</td>
+      <td>556</td>
+      <td>531.0</td>
+      <td>95.50</td>
+      <td>31600.78</td>
+      <td>29037.10</td>
+      <td>28372.87</td>
+    </tr>
+    <tr>
+      <td>2026-11-03</td>
+      <td>532</td>
+      <td>506.0</td>
+      <td>95.11</td>
+      <td>27253.45</td>
+      <td>25845.07</td>
+      <td>25603.17</td>
+    </tr>
+    <tr>
+      <td>2026-11-04</td>
+      <td>569</td>
+      <td>545.0</td>
+      <td>95.78</td>
+      <td>28887.53</td>
+      <td>27383.99</td>
+      <td>27002.27</td>
+    </tr>
+    <tr>
+      <td>2026-11-05</td>
+      <td>515</td>
+      <td>497.0</td>
+      <td>96.50</td>
+      <td>28464.47</td>
+      <td>26891.18</td>
+      <td>26156.36</td>
+    </tr>
+    <tr>
+      <td>2026-11-06</td>
+      <td>551</td>
+      <td>525.0</td>
+      <td>95.28</td>
+      <td>28885.07</td>
+      <td>27250.34</td>
+      <td>26337.67</td>
+    </tr>
+    <tr>
+      <td>2026-11-07</td>
+      <td>555</td>
+      <td>526.0</td>
+      <td>94.77</td>
+      <td>33638.27</td>
+      <td>31470.42</td>
+      <td>30409.18</td>
+    </tr>
+    <tr>
+      <td>2026-11-08</td>
+      <td>594</td>
+      <td>565.0</td>
+      <td>95.12</td>
+      <td>30000.74</td>
+      <td>28385.99</td>
+      <td>27298.45</td>
+    </tr>
+    <tr>
+      <td>2026-11-09</td>
+      <td>542</td>
+      <td>521.0</td>
+      <td>96.13</td>
+      <td>30005.40</td>
+      <td>29306.02</td>
+      <td>29021.87</td>
+    </tr>
+    <tr>
+      <td>2026-11-10</td>
+      <td>510</td>
+      <td>493.0</td>
+      <td>96.67</td>
+      <td>28354.25</td>
+      <td>27099.24</td>
+      <td>26572.24</td>
+    </tr>
+    <tr>
+      <td>2026-11-11</td>
+      <td>551</td>
+      <td>533.0</td>
+      <td>96.73</td>
+      <td>30390.93</td>
+      <td>29547.17</td>
+      <td>29006.35</td>
+    </tr>
+    <tr>
+      <td>2026-11-12</td>
+      <td>546</td>
+      <td>522.0</td>
+      <td>95.60</td>
+      <td>29226.76</td>
+      <td>28264.64</td>
+      <td>27172.27</td>
+    </tr>
+    <tr>
+      <td>2026-11-13</td>
+      <td>617</td>
+      <td>590.0</td>
+      <td>95.62</td>
+      <td>35677.33</td>
+      <td>34779.84</td>
+      <td>34066.57</td>
+    </tr>
+    <tr>
+      <td>2026-11-14</td>
+      <td>520</td>
+      <td>487.0</td>
+      <td>93.65</td>
+      <td>30412.62</td>
+      <td>28658.26</td>
+      <td>27931.78</td>
+    </tr>
+    <tr>
+      <td>2026-11-15</td>
+      <td>556</td>
+      <td>531.0</td>
+      <td>95.50</td>
+      <td>33357.43</td>
+      <td>31381.39</td>
+      <td>31021.96</td>
+    </tr>
+    <tr>
+      <td>2026-11-16</td>
+      <td>569</td>
+      <td>534.0</td>
+      <td>93.85</td>
+      <td>34315.62</td>
+      <td>32889.23</td>
+      <td>32287.65</td>
+    </tr>
+    <tr>
+      <td>2026-11-17</td>
+      <td>557</td>
+      <td>525.0</td>
+      <td>94.25</td>
+      <td>27838.31</td>
+      <td>26337.82</td>
+      <td>25640.58</td>
+    </tr>
+    <tr>
+      <td>2026-11-18</td>
+      <td>578</td>
+      <td>547.0</td>
+      <td>94.64</td>
+      <td>30950.79</td>
+      <td>29722.73</td>
+      <td>28914.15</td>
+    </tr>
+    <tr>
+      <td>2026-11-19</td>
+      <td>531</td>
+      <td>498.0</td>
+      <td>93.79</td>
+      <td>24913.61</td>
+      <td>23066.18</td>
+      <td>22661.80</td>
+    </tr>
+    <tr>
+      <td>2026-11-20</td>
+      <td>571</td>
+      <td>543.0</td>
+      <td>95.10</td>
+      <td>29346.58</td>
+      <td>28076.95</td>
+      <td>27534.95</td>
+    </tr>
+    <tr>
+      <td>2026-11-21</td>
+      <td>536</td>
+      <td>516.0</td>
+      <td>96.27</td>
+      <td>27683.14</td>
+      <td>26522.28</td>
+      <td>25602.63</td>
+    </tr>
+    <tr>
+      <td>2026-11-22</td>
+      <td>569</td>
+      <td>550.0</td>
+      <td>96.66</td>
+      <td>30941.80</td>
+      <td>30151.95</td>
+      <td>29079.71</td>
+    </tr>
+    <tr>
+      <td>2026-11-23</td>
+      <td>601</td>
+      <td>578.0</td>
+      <td>96.17</td>
+      <td>33580.83</td>
+      <td>32200.58</td>
+      <td>31790.29</td>
+    </tr>
+    <tr>
+      <td>2026-11-24</td>
+      <td>494</td>
+      <td>476.0</td>
+      <td>96.36</td>
+      <td>25786.97</td>
+      <td>24919.73</td>
+      <td>24650.46</td>
+    </tr>
+    <tr>
+      <td>2026-11-25</td>
+      <td>558</td>
+      <td>526.0</td>
+      <td>94.27</td>
+      <td>30768.57</td>
+      <td>28478.19</td>
+      <td>27982.00</td>
+    </tr>
+    <tr>
+      <td>2026-11-26</td>
+      <td>557</td>
+      <td>541.0</td>
+      <td>97.13</td>
+      <td>29585.82</td>
+      <td>28822.35</td>
+      <td>27929.25</td>
+    </tr>
+    <tr>
+      <td>2026-11-27</td>
+      <td>575</td>
+      <td>550.0</td>
+      <td>95.65</td>
+      <td>29696.18</td>
+      <td>28437.63</td>
+      <td>27716.38</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>每小时交易表现</h3>
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: center;">
+      <th>transaction_hour</th>
+      <th>transaction_count</th>
+      <th>success_rate</th>
+      <th>total_amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0</td>
+      <td>2184</td>
+      <td>95.15</td>
+      <td>114116.87</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>2009</td>
+      <td>94.87</td>
+      <td>105923.22</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>2091</td>
+      <td>95.27</td>
+      <td>113994.53</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>2107</td>
+      <td>94.87</td>
+      <td>113889.60</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>2086</td>
+      <td>95.97</td>
+      <td>120744.94</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>2153</td>
+      <td>95.96</td>
+      <td>115376.23</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>2090</td>
+      <td>95.12</td>
+      <td>110587.86</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>2015</td>
+      <td>95.09</td>
+      <td>114783.17</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>2118</td>
+      <td>94.95</td>
+      <td>122240.28</td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td>2064</td>
+      <td>95.11</td>
+      <td>111828.42</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td>2084</td>
+      <td>95.68</td>
+      <td>112984.20</td>
+    </tr>
+    <tr>
+      <td>11</td>
+      <td>2070</td>
+      <td>95.12</td>
+      <td>111144.73</td>
+    </tr>
+    <tr>
+      <td>12</td>
+      <td>2023</td>
+      <td>94.96</td>
+      <td>106398.77</td>
+    </tr>
+    <tr>
+      <td>13</td>
+      <td>2067</td>
+      <td>95.02</td>
+      <td>111968.81</td>
+    </tr>
+    <tr>
+      <td>14</td>
+      <td>2078</td>
+      <td>95.57</td>
+      <td>114514.78</td>
+    </tr>
+    <tr>
+      <td>15</td>
+      <td>2156</td>
+      <td>96.01</td>
+      <td>113570.71</td>
+    </tr>
+    <tr>
+      <td>16</td>
+      <td>2103</td>
+      <td>95.01</td>
+      <td>116202.20</td>
+    </tr>
+    <tr>
+      <td>17</td>
+      <td>2125</td>
+      <td>95.29</td>
+      <td>113326.53</td>
+    </tr>
+    <tr>
+      <td>18</td>
+      <td>2052</td>
+      <td>95.66</td>
+      <td>112885.01</td>
+    </tr>
+    <tr>
+      <td>19</td>
+      <td>2082</td>
+      <td>95.92</td>
+      <td>114083.96</td>
+    </tr>
+    <tr>
+      <td>20</td>
+      <td>2067</td>
+      <td>95.07</td>
+      <td>110723.06</td>
+    </tr>
+    <tr>
+      <td>21</td>
+      <td>1986</td>
+      <td>94.46</td>
+      <td>109799.81</td>
+    </tr>
+    <tr>
+      <td>22</td>
+      <td>2083</td>
+      <td>95.82</td>
+      <td>116036.59</td>
+    </tr>
+    <tr>
+      <td>23</td>
+      <td>2107</td>
+      <td>95.30</td>
+      <td>112429.23</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>星期维度交易表现</h3>
+<table class="dataframe data-table">
+  <thead>
+    <tr style="text-align: center;">
+      <th>day_of_week</th>
+      <th>weekday_name</th>
+      <th>transaction_count</th>
+      <th>success_rate</th>
+      <th>total_amount</th>
+      <th>successful_amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0</td>
+      <td>星期一</td>
+      <td>7244</td>
+      <td>95.13</td>
+      <td>397805.77</td>
+      <td>379566.94</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>星期二</td>
+      <td>7120</td>
+      <td>95.24</td>
+      <td>378113.99</td>
+      <td>359868.28</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>星期三</td>
+      <td>7166</td>
+      <td>95.33</td>
+      <td>392771.11</td>
+      <td>373947.15</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>星期四</td>
+      <td>7186</td>
+      <td>95.62</td>
+      <td>392380.47</td>
+      <td>372194.55</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>星期五</td>
+      <td>7378</td>
+      <td>95.45</td>
+      <td>402621.84</td>
+      <td>382123.33</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>星期六</td>
+      <td>6651</td>
+      <td>95.02</td>
+      <td>357459.74</td>
+      <td>340801.27</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>星期日</td>
+      <td>7255</td>
+      <td>95.34</td>
+      <td>398400.59</td>
+      <td>377898.81</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>七、数据可视化</h2>
+
+        <section>
+            <h3>每日交易笔数趋势</h3>
+            <img src="../charts/daily_transactions.png" width="90%">
+        </section>
+        
+        <section>
+            <h3>24小时交易分布</h3>
+            <img src="../charts/hourly_transactions.png" width="90%">
+        </section>
+        
+        <section>
+            <h3>星期交易笔数对比</h3>
+            <img src="../charts/weekday_transactions.png" width="90%">
+        </section>
+        
+        <section>
+            <h3>星期支付成功率</h3>
+            <img src="../charts/weekday_success_rate.png" width="90%">
+        </section>
+        
+
+<h2>八、业务发现与优化建议</h2>
+<ol>
+<li>网页支付成功率相对较低，建议进一步拆分失败原因、设备类型及支付链路环节，定位具体问题。</li>
+<li>余额不足、银行拒绝、网络异常等失败原因可分别对应支付前提示、银行侧协同和网络稳定性排查。</li>
+<li>中频用户人数较多，可进一步研究其交易场景和留存情况。</li>
+<li>高频用户人均成功交易金额较高，可进一步分析其交易频次、金额和用户价值。</li>
+<li>可持续监控每日交易规模、渠道成功率及退款情况，建立经营指标看板。</li>
+</ol>
+
+<h2>九、项目总结与局限性</h2>
+<p>
+本项目完成了模拟交易数据生成、数据质量检查、数据清洗、
+SQL经营分析、用户分群、时间趋势分析和图表制作，
+形成了较完整的支付业务数据分析流程。
+</p >
+<p>
+由于数据为模拟生成，分析结论仅用于练习数据处理和业务分析方法。
+模拟数据中的分布不能代表真实支付业务，也不能据此推断因果关系。
+后续可通过更贴近真实业务的数据生成机制或真实脱敏数据，
+进一步验证渠道差异和失败原因。
+</p >
+
+<p class="note">
+报告生成时间：2026-11-27 11:33
+</p >
+
+</body>
+</html>

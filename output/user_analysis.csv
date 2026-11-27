@@ -1,0 +1,5 @@
+﻿user_type,user_count,avg_transactions,total_successful_amount,avg_user_successful_amount
+中频交易用户,4280,7.49,1652366.93,386.07
+低频交易用户,3167,3.99,649688.26,205.14
+高频交易用户,441,11.82,278161.32,630.75
+单次交易用户,99,1.0,6183.82,62.46
